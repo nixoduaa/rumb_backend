@@ -1,0 +1,118 @@
+@host = http://localhost:5180
+@token = <pegar aquí el token de Sinapsis: GET /auth/legacy-token con la sesión iniciada (o localStorage NUXT_PUBLIC_TOKEN_BEARER)>
+@idUsuario = <pegar aquí su Vivanto ID>
+@otroUsuario = 999999999
+@idBorrador = 1
+@idArchivo = 1
+
+### Bandeja de borradores del funcionario
+GET {{host}}/api/borradores?IdUsuario={{idUsuario}}&PaginaActual=1&TamanoPagina=10
+Authorization: Bearer {{token}}
+
+### Sin IdUsuario: debe responder 422
+GET {{host}}/api/borradores?PaginaActual=1&TamanoPagina=10
+Authorization: Bearer {{token}}
+
+### Crear un borrador con tildes y ñ. Copie IdBorrador y VersionFila de la respuesta.
+POST {{host}}/api/borradores
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "IdUsuario": {{idUsuario}},
+  "NumeroDocumento": "1012345678",
+  "NombreSolicitante": "María Núñez Prueba",
+  "Documento": {
+    "versionVariables": "2026-11-23-geografia-transversal",
+    "seccionesCompletas": [],
+    "secciones": { "1": { "primerNombre": "María", "primerApellido": "Núñez" }, "2": { "personas": [] } }
+  }
+}
+
+### Abrir el borrador
+GET {{host}}/api/borradores/{{idBorrador}}?IdUsuario={{idUsuario}}
+Authorization: Bearer {{token}}
+
+### Abrir con otro usuario: debe responder 404
+GET {{host}}/api/borradores/{{idBorrador}}?IdUsuario={{otroUsuario}}
+Authorization: Bearer {{token}}
+
+### Guardar sin cambios (mismo contenido): no cambia la versión ni el vencimiento
+PUT {{host}}/api/borradores/{{idBorrador}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "IdUsuario": {{idUsuario}},
+  "VersionFila": 1,
+  "NumeroDocumento": "1012345678",
+  "NombreSolicitante": "María Núñez Prueba",
+  "IdsArchivos": [],
+  "Documento": {
+    "secciones": { "2": { "personas": [] }, "1": { "primerApellido": "Núñez", "primerNombre": "María" } },
+    "seccionesCompletas": [],
+    "versionVariables": "2026-11-23-geografia-transversal"
+  }
+}
+
+### Guardar con cambios: la versión pasa a 2 y se renuevan los 7 días
+PUT {{host}}/api/borradores/{{idBorrador}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "IdUsuario": {{idUsuario}},
+  "VersionFila": 1,
+  "NumeroDocumento": "1012345678",
+  "NombreSolicitante": "María Núñez Editada",
+  "IdsArchivos": [],
+  "Documento": {
+    "versionVariables": "2026-11-23-geografia-transversal",
+    "seccionesCompletas": [1],
+    "secciones": { "1": { "primerNombre": "María", "primerApellido": "Núñez Editada" }, "2": { "personas": [] } }
+  }
+}
+
+### Repetir con la versión anterior: debe responder 409
+PUT {{host}}/api/borradores/{{idBorrador}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "IdUsuario": {{idUsuario}},
+  "VersionFila": 1,
+  "IdsArchivos": [],
+  "Documento": { "secciones": {} }
+}
+
+### Subir un archivo. Copie IdArchivo de la respuesta.
+POST {{host}}/api/borradores/{{idBorrador}}/archivos
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=LimiteRumb
+
+--LimiteRumb
+Content-Disposition: form-data; name="IdUsuario"
+
+{{idUsuario}}
+--LimiteRumb
+Content-Disposition: form-data; name="Campo"
+
+documentosSoporte
+--LimiteRumb
+Content-Disposition: form-data; name="Archivo"; filename="prueba.pdf"
+Content-Type: application/pdf
+
+%PDF-1.4 archivo de prueba
+--LimiteRumb--
+
+### Descargar el archivo
+GET {{host}}/api/borradores/{{idBorrador}}/archivos/{{idArchivo}}?IdUsuario={{idUsuario}}
+Authorization: Bearer {{token}}
+
+### Eliminar con otro usuario: debe responder 404
+DELETE {{host}}/api/borradores/{{idBorrador}}?IdUsuario={{otroUsuario}}
+Authorization: Bearer {{token}}
+
+### Eliminar el borrador y sus archivos
+DELETE {{host}}/api/borradores/{{idBorrador}}?IdUsuario={{idUsuario}}
+Authorization: Bearer {{token}}
